@@ -5,7 +5,7 @@ import { OpportunityCard } from "@/components/OpportunityCard";
 import { CopyButton } from "@/components/CopyButton";
 
 const proxyImg = (url?: string | null) =>
-  url ? `/api/img-proxy?url=${encodeURIComponent(url)}` : undefined;
+  url && !url.includes("_p_f.jpg") ? `/api/img-proxy?url=${encodeURIComponent(url)}` : undefined;
 
 const fmt = (n: number) =>
   new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(n);

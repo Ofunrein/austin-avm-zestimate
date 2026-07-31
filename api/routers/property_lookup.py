@@ -66,6 +66,9 @@ def _patch_supabase_photo(address: str, photo_url: str) -> None:
         urllib.request.urlopen(req, timeout=5)
     except Exception:
         pass
+
+
+def _supabase_lookup(address: str) -> dict | None:
     """Check predictions table for cached property data."""
     if not SUPABASE_URL or not SUPABASE_KEY:
         return None
@@ -199,45 +202,49 @@ def _apify_zillow_lookup(address: str) -> dict | None:
 
 @router.post("/property-lookup", response_model=LookupResponse)
 def property_lookup(req: LookupRequest):
-    geo = _nominatim_geocode(req.address) or _census_geocode(req.address)
-    if not geo:
-        return LookupResponse(source="not_found")
+    try:
+        geo = _nominatim_geocode(req.address) or _census_geocode(req.address)
+        if not geo:
+            return LookupResponse(source="not_found")
 
-    result = LookupResponse(
-        address_normalized=geo["display"],
-        zip_code=geo["zip_code"],
-        lat=geo["lat"],
-        lng=geo["lng"],
-        source="geocode_only",
-    )
+        result = LookupResponse(
+            address_normalized=geo["display"],
+            zip_code=geo["zip_code"],
+            lat=geo["lat"],
+            lng=geo["lng"],
+            source="geocode_only",
+        )
 
-    # Check Supabase cache first (seeded Kaggle properties)
-    cached = _supabase_lookup(req.address)
-    if cached:
-        result.sqft_living = cached.get("sqft_living")
-        result.beds = cached.get("beds")
-        result.baths_full = cached.get("baths_full")
-        result.year_built = cached.get("year_built")
-        cached_img = cached.get("image_url")
-        # Dead Kaggle URL — fetch a fresh one from Apify and write it back
-        if _is_dead_photo_url(cached_img):
-            enriched = _apify_zillow_lookup(req.address)
-            fresh_img = enriched.get("image_url") if enriched else None
-            if fresh_img:
-                _patch_supabase_photo(req.address, fresh_img)
-                cached_img = fresh_img
-        result.image_url = cached_img
-        result.source = "supabase_cache"
+        # Check Supabase cache first (seeded Kaggle properties)
+        cached = _supabase_lookup(req.address)
+        if cached:
+            result.sqft_living = cached.get("sqft_living")
+            result.beds = cached.get("beds")
+            result.baths_full = cached.get("baths_full")
+            result.year_built = cached.get("year_built")
+            cached_img = cached.get("image_url")
+            # Dead Kaggle URL — fetch a fresh one from Apify and write it back
+            if _is_dead_photo_url(cached_img):
+                enriched = _apify_zillow_lookup(req.address)
+                fresh_img = enriched.get("image_url") if enriched else None
+                if fresh_img:
+                    _patch_supabase_photo(req.address, fresh_img)
+                    cached_img = fresh_img
+            result.image_url = cached_img
+            result.source = "supabase_cache"
+            return result
+
+        # Fallback to Apify Zillow scraper
+        enriched = _apify_zillow_lookup(req.address)
+        if enriched:
+            result.sqft_living = enriched.get("sqft_living")
+            result.beds = enriched.get("beds")
+            result.baths_full = enriched.get("baths_full")
+            result.year_built = enriched.get("year_built")
+            result.image_url = enriched.get("image_url")
+            result.source = "zillow"
+
         return result
-
-    # Fallback to Apify Zillow scraper
-    enriched = _apify_zillow_lookup(req.address)
-    if enriched:
-        result.sqft_living = enriched.get("sqft_living")
-        result.beds = enriched.get("beds")
-        result.baths_full = enriched.get("baths_full")
-        result.year_built = enriched.get("year_built")
-        result.image_url = enriched.get("image_url")
-        result.source = "zillow"
-
-    return result
+    except Exception as exc:
+        print(f"property_lookup failed: {exc}")
+        return LookupResponse(source="not_found")

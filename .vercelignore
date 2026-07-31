@@ -1,0 +1,14 @@
+.git
+.cursor
+.playwright-mcp
+.pytest_cache
+.qodo
+.superpowers
+data
+models
+mlruns
+supabase/backups
+web/.next
+web/node_modules
+ml/.venv
+ml/.pytest_cache
