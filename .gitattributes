@@ -1,0 +1,4 @@
+data/raw/kaggle_austin/homeImages/** filter=lfs diff=lfs merge=lfs -text
+models/*.joblib filter=lfs diff=lfs merge=lfs -text
+data/raw/kaggle_austin/*.csv filter=lfs diff=lfs merge=lfs -text
+supabase/backups/** filter=lfs diff=lfs merge=lfs -text

@@ -101,6 +101,7 @@ alter table predictions add column if not exists photo_url text;
 create table if not exists public.keepalive (
   id integer primary key default 1,
   touched_at timestamptz default now(),
+  created_at timestamptz default now(),
   source text,
   constraint keepalive_single_row check (id = 1)
 );

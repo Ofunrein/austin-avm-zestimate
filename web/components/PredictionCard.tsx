@@ -1,9 +1,10 @@
 "use client";
+import { useState } from "react";
 import { PredictionResponse } from "@/lib/api";
 import { CopyButton } from "@/components/CopyButton";
 
 const proxyImg = (url?: string) =>
-  url ? `/api/img-proxy?url=${encodeURIComponent(url)}` : undefined;
+  url && !url.includes("_p_f.jpg") ? `/api/img-proxy?url=${encodeURIComponent(url)}` : undefined;
 
 const fmt = (n: number) =>
   new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(n);
@@ -31,10 +32,12 @@ export function PredictionCard({ result, imageUrl, address: addr }: { result: Pr
   const segs = 20;
   const filled = Math.round((result.confidence_score / 100) * segs);
   const priceDisplay = t === "low" ? fmtApprox(result.predicted_price) : fmt(result.predicted_price);
+  const [imageFailed, setImageFailed] = useState(false);
+  const img = !imageFailed ? proxyImg(imageUrl) : undefined;
 
   return (
     <div className="panel tick-corners" style={{ background: "var(--bg-1)" }}>
-      {proxyImg(imageUrl) && (
+      {img ? (
         <div style={{
           position: "relative",
           width: "100%",
@@ -43,16 +46,31 @@ export function PredictionCard({ result, imageUrl, address: addr }: { result: Pr
           borderRadius: "4px 4px 0 0",
         }}>
           <img
-            src={proxyImg(imageUrl)}
+            src={img}
             alt="Property"
             referrerPolicy="no-referrer"
             style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
-            onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
+            onError={() => setImageFailed(true)}
           />
           <div style={{
             position: "absolute", inset: 0,
             background: "linear-gradient(to bottom, transparent 40%, rgba(0,0,0,0.55) 100%)",
           }} />
+        </div>
+      ) : (
+        <div style={{
+          height: 160,
+          display: "grid",
+          placeItems: "center",
+          background: "linear-gradient(135deg, var(--bg-2), var(--bg-3))",
+          borderBottom: "1px solid var(--line)",
+        }}>
+          <div style={{ textAlign: "center" }}>
+            <div className="t-eyebrow" style={{ color: "var(--mute)" }}>PROPERTY MEDIA</div>
+            <div className="t-mono" style={{ color: "var(--ink-2)", fontSize: 13, marginTop: 6 }}>
+              {(addr || "Austin TX").toUpperCase()}
+            </div>
+          </div>
         </div>
       )}
       <div className="panel-head">

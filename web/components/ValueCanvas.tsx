@@ -8,7 +8,7 @@ import { ExplanationCard } from "@/components/ExplanationCard";
 import { CopyButton } from "@/components/CopyButton";
 
 const proxyImg = (url?: string) =>
-  url ? `/api/img-proxy?url=${encodeURIComponent(url)}` : undefined;
+  url && !url.includes("_p_f.jpg") ? `/api/img-proxy?url=${encodeURIComponent(url)}` : undefined;
 
 const fmt = (n: number) =>
   new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(n);
@@ -39,6 +39,7 @@ export function ValueCanvas() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showModal, setShowModal] = useState(false);
+  const [modalImageFailed, setModalImageFailed] = useState(false);
 
   useEffect(() => {
     if (!showModal) return;
@@ -54,6 +55,7 @@ export function ValueCanvas() {
     setGeoError(null);
     setGeo(null);
     setResult(null);
+    setModalImageFailed(false);
 
     try {
       const data = await lookupProperty(address);
@@ -330,14 +332,14 @@ export function ValueCanvas() {
             </button>
 
             {/* Hero image */}
-            {proxyImg(geo.image_url) && (
+            {!modalImageFailed && proxyImg(geo.image_url) ? (
               <div style={{ position: "relative", width: "100%", background: "#000" }}>
                 <img
                   src={proxyImg(geo.image_url)}
                   alt={address || "Property"}
                   referrerPolicy="no-referrer"
                   style={{ width: "100%", maxHeight: 480, objectFit: "contain", display: "block" }}
-                  onError={(e) => { (e.target as HTMLImageElement).parentElement!.style.display = "none"; }}
+                  onError={() => setModalImageFailed(true)}
                 />
                 <div style={{
                   position: "absolute", inset: 0,
@@ -350,6 +352,24 @@ export function ValueCanvas() {
                   textShadow: "0 1px 4px rgba(0,0,0,0.8)",
                 }}>
                   {address.toUpperCase()}
+                </div>
+              </div>
+            ) : (
+              <div style={{
+                height: 280,
+                display: "grid",
+                placeItems: "center",
+                background: "linear-gradient(135deg, #111, #242424)",
+                borderBottom: "1px solid rgba(255,255,255,0.08)",
+              }}>
+                <div style={{ textAlign: "center", padding: 24 }}>
+                  <div className="t-eyebrow" style={{ color: "rgba(255,255,255,0.45)" }}>PROPERTY MEDIA</div>
+                  <div className="t-mono" style={{ color: "#fff", fontSize: 18, marginTop: 8, fontWeight: 700 }}>
+                    {address.toUpperCase()}
+                  </div>
+                  <div className="t-mono" style={{ color: "rgba(255,255,255,0.55)", fontSize: 12, marginTop: 8 }}>
+                    ZIP {geo.zip_code} · {geo.lat.toFixed(4)}, {geo.lng.toFixed(4)}
+                  </div>
                 </div>
               </div>
             )}
