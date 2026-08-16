@@ -48,6 +48,12 @@ jobs:
         with:
           python-version: "3.13"
       - name: Install API deps
-        run: pip install -e ml/ --no-deps && pip install -r api/requirements.txt pytest httpx
+        # `pip install -e ml/` used hatchling's editable finder, which drops the
+        # concrete `features.py` __file__ and made every recent `add_*` symbol
+        # look absent as "unknown location". PYTHONPATH points straight at the
+        # source and skips the finder entirely.
+        run: pip install -r api/requirements.txt pytest httpx
       - name: Run API smoke tests
+        env:
+          PYTHONPATH: ${{ github.workspace }}/ml/src
         run: python -m pytest api/tests/ -v --tb=short
