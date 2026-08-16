@@ -5,27 +5,29 @@ from unittest.mock import patch, MagicMock
 
 os.environ.setdefault("ANTHROPIC_API_KEY", "test-key")
 
-# Stub avm package so routers that import it at module level don't fail
+# Stub avm only when the real package is not already loaded. Do not clobber
+# a file-backed avm.features — test_feature_parity imports it for real.
 _avm_mods = [
     "avm", "avm.features", "avm.intervals", "avm.shap_gen", "avm.comps",
 ]
-for _mod in _avm_mods:
-    if _mod not in sys.modules:
-        sys.modules[_mod] = types.ModuleType(_mod)
-
-_avm_f = sys.modules["avm.features"]
-for _fn in ("add_structural", "add_location", "add_market_features", "build_feature_matrix"):
-    setattr(_avm_f, _fn, lambda *a, **k: None)
-
-_avm_i = sys.modules["avm.intervals"]
-for _fn in ("predict_intervals", "confidence_score"):
-    setattr(_avm_i, _fn, lambda *a, **k: None)
-
-_avm_s = sys.modules["avm.shap_gen"]
-for _fn in ("make_explainer", "top_shap_features"):
-    setattr(_avm_s, _fn, lambda *a, **k: None)
-
-sys.modules["avm.comps"].find_comps = lambda *a, **k: None
+_real_features = getattr(sys.modules.get("avm.features"), "__file__", None)
+if not _real_features:
+    for _mod in _avm_mods:
+        if _mod not in sys.modules:
+            sys.modules[_mod] = types.ModuleType(_mod)
+    _avm_f = sys.modules["avm.features"]
+    for _fn in (
+        "add_structural", "add_location", "add_market_features",
+        "add_assessed_features", "build_feature_matrix",
+    ):
+        setattr(_avm_f, _fn, lambda *a, **k: None)
+    _avm_i = sys.modules["avm.intervals"]
+    for _fn in ("predict_intervals", "confidence_score"):
+        setattr(_avm_i, _fn, lambda *a, **k: None)
+    _avm_s = sys.modules["avm.shap_gen"]
+    for _fn in ("make_explainer", "top_shap_features"):
+        setattr(_avm_s, _fn, lambda *a, **k: None)
+    sys.modules["avm.comps"].find_comps = lambda *a, **k: None
 
 
 def _app():

@@ -11,6 +11,12 @@ _ml_src = Path(__file__).parents[2] / "ml/src"
 if _ml_src.exists() and str(_ml_src) not in sys.path:
     sys.path.insert(0, str(_ml_src))
 
+# Sibling tests install empty avm stubs at import time (ModuleType with no
+# __file__). Drop those so this module always binds the real package.
+for _mod in [k for k in list(sys.modules) if k == "avm" or k.startswith("avm.")]:
+    if getattr(sys.modules[_mod], "__file__", None) is None:
+        del sys.modules[_mod]
+
 from avm.features import (
     add_structural, add_location, add_market_features,
     add_assessed_features, build_feature_matrix, FEATURE_COLS,

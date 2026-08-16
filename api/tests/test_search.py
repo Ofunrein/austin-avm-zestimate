@@ -5,22 +5,27 @@ from unittest.mock import patch
 
 os.environ.setdefault("ANTHROPIC_API_KEY", "test-key")
 
-# Stub avm modules (predict/comps/scan routers import them at module level)
+# Stub avm only when the real package is not already loaded.
 _avm_mods = ["avm", "avm.features", "avm.intervals", "avm.shap_gen", "avm.comps"]
-for _mod in _avm_mods:
-    if _mod not in sys.modules:
-        sys.modules[_mod] = types.ModuleType(_mod)
-_avm_f = sys.modules["avm.features"]
-for _fn in ("add_structural", "add_location", "add_market_features", "build_feature_matrix"):
-    setattr(_avm_f, _fn, lambda *a, **k: None)
-_avm_i = sys.modules["avm.intervals"]
-setattr(_avm_i, "predict_intervals", lambda *a, **k: ([0], [0]))
-setattr(_avm_i, "confidence_score", lambda *a, **k: [75])
-_avm_s = sys.modules["avm.shap_gen"]
-setattr(_avm_s, "make_explainer", lambda *a, **k: None)
-setattr(_avm_s, "top_shap_features", lambda *a, **k: [])
-_avm_c = sys.modules["avm.comps"]
-setattr(_avm_c, "find_comps", lambda *a, **k: None)
+_real_features = getattr(sys.modules.get("avm.features"), "__file__", None)
+if not _real_features:
+    for _mod in _avm_mods:
+        if _mod not in sys.modules:
+            sys.modules[_mod] = types.ModuleType(_mod)
+    _avm_f = sys.modules["avm.features"]
+    for _fn in (
+        "add_structural", "add_location", "add_market_features",
+        "add_assessed_features", "build_feature_matrix",
+    ):
+        setattr(_avm_f, _fn, lambda *a, **k: None)
+    _avm_i = sys.modules["avm.intervals"]
+    setattr(_avm_i, "predict_intervals", lambda *a, **k: ([0], [0]))
+    setattr(_avm_i, "confidence_score", lambda *a, **k: [75])
+    _avm_s = sys.modules["avm.shap_gen"]
+    setattr(_avm_s, "make_explainer", lambda *a, **k: None)
+    setattr(_avm_s, "top_shap_features", lambda *a, **k: [])
+    _avm_c = sys.modules["avm.comps"]
+    setattr(_avm_c, "find_comps", lambda *a, **k: None)
 
 _FAKE_PARAMS = {"beds_min": 3, "price_max": 400000, "zip_codes": ["78704"], "undervalued_only": False}
 _FAKE_ROWS = [
@@ -48,10 +53,14 @@ def _mock_db(rows):
         def gt(self, *a): return self
         def lte(self, *a): return self
         def eq(self, *a): return self
+        def is_(self, *a): return self
         def in_(self, *a): return self
         def order(self, *a, **kw): return self
         def limit(self, *a): return self
         def execute(self): return type("R", (), {"data": rows})()
+        @property
+        def not_(self):
+            return self
     return type("DB", (), {"table": lambda self, n: FakeQuery()})()
 
 
@@ -99,7 +108,7 @@ def test_deals_endpoint_returns_list():
         "zip_code": "78704",
         "list_price": 350000,
         "predicted_price": 410000,
-        "value_gap_pct": 17.1,
+        "value_gap_pct": 17.14,
         "confidence_score": 82,
         "beds": 3,
         "baths_full": 2.0,
@@ -116,7 +125,7 @@ def test_deals_endpoint_returns_list():
     assert resp.status_code == 200
     body = resp.json()
     assert len(body) == 1
-    assert body[0]["value_gap_pct"] == 17.1
+    assert body[0]["value_gap_pct"] == 17.14
 
 
 def test_deals_no_db_returns_empty():

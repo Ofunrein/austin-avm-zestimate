@@ -5,22 +5,27 @@ from unittest.mock import patch
 
 os.environ.setdefault("ANTHROPIC_API_KEY", "test-key")
 
-# Stub avm modules (predict/comps/scan routers import them at module level)
+# Stub avm only when the real package is not already loaded.
 _avm_mods = ["avm", "avm.features", "avm.intervals", "avm.shap_gen", "avm.comps"]
-for _mod in _avm_mods:
-    if _mod not in sys.modules:
-        sys.modules[_mod] = types.ModuleType(_mod)
-_avm_f = sys.modules["avm.features"]
-for _fn in ("add_structural", "add_location", "add_market_features", "build_feature_matrix"):
-    setattr(_avm_f, _fn, lambda *a, **k: None)
-_avm_i = sys.modules["avm.intervals"]
-setattr(_avm_i, "predict_intervals", lambda *a, **k: ([0], [0]))
-setattr(_avm_i, "confidence_score", lambda *a, **k: [75])
-_avm_s = sys.modules["avm.shap_gen"]
-setattr(_avm_s, "make_explainer", lambda *a, **k: None)
-setattr(_avm_s, "top_shap_features", lambda *a, **k: [])
-_avm_c = sys.modules["avm.comps"]
-setattr(_avm_c, "find_comps", lambda *a, **k: None)
+_real_features = getattr(sys.modules.get("avm.features"), "__file__", None)
+if not _real_features:
+    for _mod in _avm_mods:
+        if _mod not in sys.modules:
+            sys.modules[_mod] = types.ModuleType(_mod)
+    _avm_f = sys.modules["avm.features"]
+    for _fn in (
+        "add_structural", "add_location", "add_market_features",
+        "add_assessed_features", "build_feature_matrix",
+    ):
+        setattr(_avm_f, _fn, lambda *a, **k: None)
+    _avm_i = sys.modules["avm.intervals"]
+    setattr(_avm_i, "predict_intervals", lambda *a, **k: ([0], [0]))
+    setattr(_avm_i, "confidence_score", lambda *a, **k: [75])
+    _avm_s = sys.modules["avm.shap_gen"]
+    setattr(_avm_s, "make_explainer", lambda *a, **k: None)
+    setattr(_avm_s, "top_shap_features", lambda *a, **k: [])
+    _avm_c = sys.modules["avm.comps"]
+    setattr(_avm_c, "find_comps", lambda *a, **k: None)
 
 _FAKE_NEIGHBORHOOD = {
     "zip_code": "78704",

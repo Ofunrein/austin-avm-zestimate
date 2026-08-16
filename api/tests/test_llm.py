@@ -3,19 +3,20 @@ import sys
 from unittest.mock import patch, MagicMock
 
 os.environ.setdefault("ANTHROPIC_API_KEY", "test-key")
+os.environ.setdefault("GROQ_API_KEY", "test-key")
 
 
-def _mock_anthropic_response(text: str):
+def _mock_llm_response(text: str):
     msg = MagicMock()
-    msg.content = [MagicMock(text=text)]
+    msg.choices = [MagicMock(message=MagicMock(content=text))]
     client = MagicMock()
-    client.messages.create.return_value = msg
+    client.chat.completions.create.return_value = msg
     return client
 
 
 def test_explain_prediction_returns_string():
     from api.services.llm import explain_prediction
-    mock_client = _mock_anthropic_response("This home is valued at $453k. Strong buy signal.")
+    mock_client = _mock_llm_response("This home is valued at $453k. Strong buy signal.")
     with patch("api.services.llm._get_client", return_value=mock_client):
         result = explain_prediction(
             predicted_price=453235,
@@ -37,7 +38,7 @@ def test_explain_prediction_returns_string():
 
 def test_explain_prediction_includes_neighborhood():
     from api.services.llm import explain_prediction
-    mock_client = _mock_anthropic_response("Walk Score 89. Fair value.")
+    mock_client = _mock_llm_response("Walk Score 89. Fair value.")
     with patch("api.services.llm._get_client", return_value=mock_client):
         explain_prediction(
             predicted_price=450000,
@@ -52,14 +53,14 @@ def test_explain_prediction_includes_neighborhood():
             year_built=2000,
             neighborhood_context="Walk Score 89, school rating B",
         )
-    call_args = mock_client.messages.create.call_args
+    call_args = mock_client.chat.completions.create.call_args
     prompt = call_args[1]["messages"][0]["content"]
     assert "Walk Score 89" in prompt
 
 
 def test_parse_search_query_returns_dict():
     from api.services.llm import parse_search_query
-    mock_client = _mock_anthropic_response(
+    mock_client = _mock_llm_response(
         '{"beds_min": 3, "price_max": 400000, "zip_codes": ["78704"], "undervalued_only": false}'
     )
     with patch("api.services.llm._get_client", return_value=mock_client):
@@ -70,7 +71,7 @@ def test_parse_search_query_returns_dict():
 
 def test_parse_search_query_handles_markdown_fences():
     from api.services.llm import parse_search_query
-    mock_client = _mock_anthropic_response(
+    mock_client = _mock_llm_response(
         "```json\n{\"beds_min\": 2, \"undervalued_only\": true}\n```"
     )
     with patch("api.services.llm._get_client", return_value=mock_client):
